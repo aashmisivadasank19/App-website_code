@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HydroTrack</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #EFF6FF, #ECFEFF);
+      min-height: 100vh;
+      padding-bottom: 80px;
+    }
+    .app { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .header h1 { font-size: 28px; font-weight: 800; color: #1E3A8A; }
+    .date-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: white; padding: 8px 14px; border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1); font-size: 14px; font-weight: 600; color: #374151;
+    }
+    .card {
+      background: white; border-radius: 20px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08); padding: 20px; margin-bottom: 16px;
+    }
+    .center-card { text-align: center; }
+    .bt-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 14px; border-radius: 14px; border: 2px solid #D1D5DB;
+      background: #F9FAFB; cursor: pointer; transition: all 0.3s;
+    }
+    .bt-btn.connected { background: #F0FDF4; border-color: #22C55E; }
+    .bt-left { display: flex; align-items: center; gap: 12px; }
+    .bt-icon { font-size: 22px; }
+    .bt-title { font-weight: 700; color: #1F2937; }
+    .bt-status { font-size: 13px; color: #6B7280; }
+    .circle-wrap { position: relative; width: 220px; height: 220px; margin: 0 auto 16px; }
+    .progress-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .track { fill: none; stroke: #E5E7EB; stroke-width: 16; }
+    .progress-ring {
+      fill: none; stroke: url(#grad); stroke-width: 16; stroke-linecap: round;
+      stroke-dasharray: 628.3; stroke-dashoffset: 628.3; transition: stroke-dashoffset 0.7s ease;
+    }
+    .circle-info {
+      position: absolute; inset: 0; display: flex;
+      flex-direction: column; align-items: center; justify-content: center;
+    }
+    .drop-icon { font-size: 32px; margin-bottom: 4px; }
+    .intake-val { font-size: 32px; font-weight: 800; color: #1F2937; }
+    .goal-label { font-size: 13px; color: #6B7280; }
+    .percent-val { font-size: 22px; font-weight: 700; color: #3B82F6; margin-top: 4px; }
+    .remaining { color: #6B7280; font-size: 15px; margin-bottom: 16px; }
+    .quick-add { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 8px; }
+    .quick-add button {
+      background: linear-gradient(135deg, #3B82F6, #06B6D4); color: white;
+      border: none; border-radius: 14px; padding: 14px 0;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(59,130,246,0.3); transition: transform 0.15s;
+    }
+    .quick-add button:hover { transform: translateY(-2px); }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat-card {
+      background: white; border-radius: 16px; padding: 16px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.07);
+    }
+    .stat-icon { font-size: 28px; padding: 10px; border-radius: 50%; }
+    .stat-icon.orange { background: #FFF7ED; }
+    .stat-icon.green { background: #F0FDF4; }
+    .stat-num { font-size: 24px; font-weight: 800; color: #1F2937; }
+    .stat-lbl { font-size: 12px; color: #6B7280; }
+    .section-title { font-size: 18px; font-weight: 700; color: #1F2937; margin-bottom: 16px; }
+    .bar-chart { display: flex; align-items: flex-end; justify-content: space-between; height: 200px; gap: 8px; }
+    .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .bar-bg { width: 100%; background: #F3F4F6; border-radius: 8px 8px 0 0; position: relative; height: 170px; }
+    .bar-fill {
+      position: absolute; bottom: 0; width: 100%; border-radius: 8px 8px 0 0;
+      background: linear-gradient(to top, #3B82F6, #06B6D4); transition: height 0.5s ease;
+    }
+    .bar-fill.goal-met { background: linear-gradient(to top, #22C55E, #4ADE80); }
+    .bar-day { font-size: 11px; font-weight: 700; color: #6B7280; }
+    .history-list { max-height: 300px; overflow-y: auto; }
+    .history-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; background: #EFF6FF; border-radius: 10px; margin-bottom: 8px; font-size: 14px;
+    }
+    .history-item .amount { font-weight: 700; color: #1F2937; }
+    .history-item .time { color: #6B7280; }
+    .empty-state { text-align: center; color: #9CA3AF; padding: 32px 0; font-size: 15px; }
+    .profile-top { display: flex; flex-direction: column; align-items: center; margin-bottom: 20px; gap: 8px; }
+    .avatar {
+      width: 80px; height: 80px;
+      background: linear-gradient(135deg, #3B82F6, #06B6D4);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px;
+    }
+    .profile-top h2 { font-size: 22px; font-weight: 800; color: #1F2937; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 14px; font-weight: 600; color: #374151; margin-bottom: 8px; }
+    .form-group input {
+      width: 100%; padding: 12px 16px; border: 1.5px solid #D1D5DB;
+      border-radius: 10px; font-size: 15px; outline: none;
+    }
+    .form-group input:focus { border-color: #3B82F6; }
+    .achievements { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+    .achievement { padding: 14px 8px; border-radius: 14px; text-align: center; background: #F3F4F6; }
+    .achievement.unlocked { background: linear-gradient(135deg, #FEF9C3, #FEF08A); }
+    .achievement .ach-icon { font-size: 28px; margin-bottom: 6px; }
+    .achievement .ach-lbl { font-size: 11px; font-weight: 700; color: #9CA3AF; }
+    .achievement.unlocked .ach-lbl { color: #1F2937; }
+    .reset-btn {
+      width: 100%; background: #EF4444; color: white; border: none;
+      border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: white; border-top: 1px solid #E5E7EB;
+      display: flex; justify-content: space-around;
+      padding: 10px 0 14px; box-shadow: 0 -4px 12px rgba(0,0,0,0.06);
+    }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 8px 20px; border: none; background: none; cursor: pointer;
+      font-size: 11px; font-weight: 600; color: #9CA3AF; border-radius: 12px;
+    }
+    .nav-btn span:first-child { font-size: 22px; }
+    .nav-btn.active { color: #3B82F6; background: #EFF6FF; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal {
+      background: white; border-radius: 28px; padding: 32px 24px;
+      max-width: 360px; width: 100%; position: relative; text-align: center;
+      animation: popIn 0.3s ease;
+    }
+    @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .modal-close {
+      position: absolute; top: 14px; right: 14px;
+      background: #F3F4F6; border: none; border-radius: 50%;
+      width: 32px; height: 32px; cursor: pointer; font-size: 16px; color: #6B7280;
+    }
+    .modal-emoji { font-size: 56px; margin-bottom: 12px; }
+    .modal h2 { font-size: 26px; font-weight: 800; color: #1F2937; margin-bottom: 8px; }
+    .modal p { color: #6B7280; margin-bottom: 20px; }
+    .modal-goal {
+      background: linear-gradient(135deg, #3B82F6, #06B6D4); color: white;
+      border-radius: 18px; padding: 20px; font-size: 38px; font-weight: 800; margin-bottom: 20px;
+    }
+    .modal-goal small { font-size: 16px; font-weight: 500; }
+    .modal-cta {
+      width: 100%; background: linear-gradient(135deg, #3B82F6, #06B6D4);
+      color: white; border: none; border-radius: 14px;
+      padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>HydroTrack</h1>
+    <div class="date-badge">📅 <span id="current-date"></span></div>
+  </div>
+
+  <!-- Home Tab -->
+  <div id="tab-home" class="tab-content active">
+    <div class="card">
+      <button class="bt-btn" id="bt-btn" onclick="toggleBluetooth()">
+        <div class="bt-left">
+          <span class="bt-icon">🔵</span>
+          <div>
+            <div class="bt-title">Smart Bottle</div>
+            <div class="bt-status" id="bt-status">Not Connected</div>
+          </div>
+        </div>
+        <span id="bt-check" class="hidden">✅</span>
+      </button>
+    </div>
+
+    <div class="card center-card">
+      <div class="circle-wrap">
+        <svg viewBox="0 0 224 224" class="progress-svg">
+          <circle cx="112" cy="112" r="100" class="track"/>
+          <circle cx="112" cy="112" r="100" class="progress-ring" id="progress-ring"/>
+          <defs>
+            <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#06B6D4"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="circle-info">
+          <span class="drop-icon">💧</span>
+          <div class="intake-val" id="intake-val">0ml</div>
+          <div class="goal-label" id="goal-label">of 2000ml</div>
+          <div class="percent-val" id="percent-val">0%</div>
+        </div>
+      </div>
+      <div class="remaining" id="remaining">2000ml remaining</div>
+      <div class="quick-add">
+        <button onclick="addWater(250)">+250ml</button>
+        <button onclick="addWater(500)">+500ml</button>
+        <button onclick="addWater(1000)">+1L</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon orange">🏆</div>
+        <div><div class="stat-num" id="streak-val">0</div><div class="stat-lbl">Day Streak</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green">📈</div>
+        <div><div class="stat-num" id="logs-val">0</div><div class="stat-lbl">Logs Today</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Tab -->
+  <div id="tab-stats" class="tab-content">
+    <div class="card">
+      <h2 class="section-title">Weekly Progress</h2>
+      <div class="bar-chart" id="bar-chart"></div>
+    </div>
+    <div class="card">
+      <h2 class="section-title">History</h2>
+      <div class="history-list" id="history-list">
+        <div class="empty-state">💧 No water logged yet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Tab -->
+  <div id="tab-profile" class="tab-content">
+    <div class="card">
+      <div class="profile-top">
+        <div class="avatar">👤</div>
+        <h2>Your Profile</h2>
+      </div>
+      <div class="form-group">
+        <label>Daily Goal (ml)</label>
+        <input type="number" id="goal-input" value="2000" oninput="updateGoal(this.value)"/>
+      </div>
+      <div class="form-group">
+        <label>Default Bottle Size (ml)</label>
+        <input type="number" id="bottle-input" value="500"/>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="section-title">Achievements</h3>
+      <div class="achievements" id="achievements"></div>
+    </div>
+    <button class="reset-btn" onclick="resetDaily()">Reset Daily Progress</button>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>Home</span></button>
+  <button class="nav-btn" id="nav-stats" onclick="switchTab('stats')"><span>📊</span><span>Stats</span></button>
+  <button class="nav-btn" id="nav-profile" onclick="switchTab('profile')"><span>👤</span><span>Profile</span></button>
+</nav>
+
+<!-- Modal -->
+<div class="modal-overlay hidden" id="modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-emoji">🎉</div>
+    <h2>Congratulations!</h2>
+    <p>You've reached your daily hydration goal!</p>
+    <div class="modal-goal" id="modal-goal">2000ml<br/><small>Goal Achieved! 💪</small></div>
+    <button class="modal-cta" onclick="closeModal()">Keep Going!</button>
+  </div>
+</div>
+
+<script>
+  let waterIntake = 0, dailyGoal = 2000, streak = 0, isConnected = false, goalShown = false, history = [];
+  const weeklyData = [
+    {day:'Mon',amount:1800},{day:'Tue',amount:2100},{day:'Wed',amount:1600},
+    {day:'Thu',amount:2200},{day:'Fri',amount:1900},{day:'Sat',amount:2400},{day:'Sun',amount:0}
+  ];
+  const ACHIEVEMENTS = [
+    {icon:'🏆',label:'First Day',    check:()=>true},
+    {icon:'🔥',label:'7-Day Streak', check:()=>streak>=7},
+    {icon:'💪',label:'30-Day Streak',check:()=>streak>=30},
+    {icon:'🌟',label:'100 Logs',     check:()=>history.length>=100},
+    {icon:'💧',label:'Hydration Hero',check:()=>waterIntake>=dailyGoal},
+    {icon:'🎯',label:'Perfect Week', check:()=>false}
+  ];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('current-date').textContent =
+      new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    renderBars(); renderAchievements();
+  });
+
+  function addWater(amount) {
+    waterIntake += amount;
+    weeklyData[6].amount = waterIntake;
+    history.unshift({amount, time: new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})});
+    updateUI();
+    if (waterIntake >= dailyGoal && !goalShown) { goalShown = true; openModal(); }
+  }
+
+  function resetDaily() {
+    waterIntake = 0; goalShown = false; history = []; weeklyData[6].amount = 0; updateUI();
+  }
+
+  function updateGoal(val) {
+    dailyGoal = Number(val) || 2000; goalShown = false;
+    document.getElementById('modal-goal').innerHTML = `${dailyGoal}ml<br/><small>Goal Achieved! 💪</small>`;
+    updateUI();
+  }
+
+  function updateUI() {
+    const pct = Math.min((waterIntake / dailyGoal) * 100, 100);
+    document.getElementById('progress-ring').style.strokeDashoffset = 628.3 * (1 - pct / 100);
+    document.getElementById('intake-val').textContent  = `${waterIntake}ml`;
+    document.getElementById('goal-label').textContent  = `of ${dailyGoal}ml`;
+    document.getElementById('percent-val').textContent = `${Math.round(pct)}%`;
+    const rem = Math.max(dailyGoal - waterIntake, 0);
+    document.getElementById('remaining').textContent = rem > 0 ? `${rem}ml remaining` : 'Goal reached! 🎉';
+    document.getElementById('streak-val').textContent = streak;
+    document.getElementById('logs-val').textContent   = history.length;
+    const list = document.getElementById('history-list');
+    list.innerHTML = history.length === 0
+      ? '<div class="empty-state">💧 No water logged yet</div>'
+      : history.map(e=>`<div class="history-item"><span class="amount">💧 +${e.amount}ml</span><span class="time">${e.time}</span></div>`).join('');
+    renderBars(); renderAchievements();
+  }
+
+  function renderBars() {
+    document.getElementById('bar-chart').innerHTML = weeklyData.map(({day,amount}) => {
+      const h = Math.min((amount / dailyGoal) * 100, 100);
+      return `<div class="bar-wrap"><div class="bar-bg"><div class="bar-fill ${amount>=dailyGoal?'goal-met':''}" style="height:${h}%"></div></div><div class="bar-day">${day}</div></div>`;
+    }).join('');
+  }
+
+  function renderAchievements() {
+    document.getElementById('achievements').innerHTML = ACHIEVEMENTS.map(a =>
+      `<div class="achievement ${a.check()?'unlocked':''}"><div class="ach-icon">${a.icon}</div><div class="ach-lbl">${a.label}</div></div>`
+    ).join('');
+  }
+
+  function toggleBluetooth() {
+    isConnected = !isConnected;
+    document.getElementById('bt-btn').classList.toggle('connected', isConnected);
+    document.getElementById('bt-status').textContent = isConnected ? 'Connected' : 'Not Connected';
+    document.getElementById('bt-check').classList.toggle('hidden', !isConnected);
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById(`tab-${name}`).classList.add('active');
+    document.getElementById(`nav-${name}`).classList.add('active');
+  }
+
+  function openModal()  { document.getElementById('modal').classList.remove('hidden'); }
+  function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+</script>
+</body>
+</html>
